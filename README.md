@@ -1,69 +1,251 @@
-# HMTL (Hierarchical Multi-Task Learning model) 
+# HMTL - Hierarchical Multi-Task Learning
 
-**\*\*\*\*\* New November 20th, 2018: Online web demo is available \*\*\*\*\***
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-We released an [online demo](https://huggingface.co/hmtl/) (along with pre-trained weights) so that you can play yourself with the model. The code for the web interface is also available in the `demo` folder.
+HMTL is a **Hierarchical Multi-Task Learning** model that jointly learns four core semantic NLP tasks:
 
-To download the pre-trained models, please install [git lfs](https://git-lfs.github.com/) and do a `git lfs pull`. The weights of the model will be saved in the model_dumps folder.
+- **Named Entity Recognition (NER)**
+- **Entity Mention Detection (EMD)**
+- **Relation Extraction (RE)**
+- **Coreference Resolution (CR)**
 
+By combining these tasks in a hierarchical architecture, HMTL achieves state-of-the-art results on Named Entity Recognition, Entity Mention Detection, and Relation Extraction. Using [SentEval](https://github.com/facebookresearch/SentEval), we demonstrate that the model learns increasingly complex semantic representations as we move from the bottom to the top layers of the hierarchy.
 
-[__A Hierarchical Multi-Task Approach for Learning Embeddings from Semantic Tasks__](https://arxiv.org/abs/1811.06031)\
-Victor SANH, Thomas WOLF, Sebastian RUDER\
-Accepted at AAAI 2019
+> [**A Hierarchical Multi-Task Approach for Learning Embeddings from Semantic Tasks**](https://arxiv.org/abs/1811.06031)
+> Victor Sanh, Thomas Wolf, Sebastian Ruder
+> *Accepted at AAAI 2019*
 
-<img src="https://github.com/huggingface/hmtl/blob/master/HMTL_architecture.png" alt="HMTL Architecture" width="350"/>
+## Architecture
 
-## About
+<img src="https://github.com/rao-kar/hmtl/blob/master/HMTL_architecture.png" alt="HMTL Architecture" width="400"/>
 
-HMTL is a Hierarchical Multi-Task Learning model which combines a set of four carefully selected semantic tasks (namely Named Entity Recoginition, Entity Mention Detection, Relation Extraction and Coreference Resolution). The model achieves state-of-the-art results on Named Entity Recognition, Entity Mention Detection and Relation Extraction. Using [SentEval](https://github.com/facebookresearch/SentEval), we show that as we move from the bottom to the top layers of the model, the model tend to learn more complex semantic representation.
+The model is organized as a hierarchy of tasks. Lower layers handle simpler tasks (NER), while upper layers tackle progressively more complex ones (EMD, RE, CR). Each layer builds on the representations learned by the layers below it.
 
-For further details on the results, please refer to our [paper](https://arxiv.org/abs/1811.06031).
+## Project Structure
 
-We released the code for _training_, _fine tuning_ and _evaluating_ HMTL. We hope that this code will be useful for building your own Multi-Task models (hierarchical or not). The code is written in __Python__ and powered by __Pytorch__.
-
-## Dependecies and installation
-
-The main dependencies are:
-- [AllenNLP](https://github.com/allenai/allennlp)
-- [PyTorch](https://pytorch.org/)
-- [SentEval](https://github.com/facebookresearch/SentEval) (only for evaluating the embeddings)
-
-The code works with __Python 3.6__. A stable version of the dependencies is listed in `requirements.txt`.
-
-You can quickly setup a working environment by calling the script `./script/machine_setup.sh`. It installs Python 3.6, creates a clean virtual environment, and installs all the required dependencies (listed in `requirements.txt`). Please adapt the script depending on your needs.
-
-## Example usage
-
-We based our implementation on the [AllenNLP library](https://github.com/allenai/allennlp). For an introduction to this library, you should check [these tutorials](https://allennlp.org/tutorials).
-
-An experiment is defined in a _json_ configuration file (see `configs/*.json` for examples). The configuration file mainly describes the datasets to load, the model to create along with all the hyper-parameters of the model. 
-
-Once you have set up your configuration file (and defined custom classes such `DatasetReaders` if needed), you can simply launch a training with the following command and arguments:
-
-```bash
-python train.py --config_file_path configs/hmtl_coref_conll.json --serialization_dir my_first_training
+```
+hmtl/
+├── configs/                # JSON configuration files for experiments
+│   ├── hmtl_coref_conll.json
+│   ├── hmtl_coref_ace.json
+│   ├── ner.json
+│   ├── ner_emd.json
+│   ├── ner_emd_relation.json
+│   ├── ner_emd_coref_ace.json
+│   ├── emd.json
+│   ├── emd_relation.json
+│   ├── emd_coref_ace.json
+│   ├── coref_conll.json
+│   ├── coref_ace.json
+│   └── relation.json
+├── demo/                   # Online demo server and web interface
+│   ├── server.py           # REST API server
+│   ├── hmtlPredictor.py    # Prediction formatter
+│   ├── model_dumps/        # Pre-trained model weights
+│   └── web/                # Web frontend (TypeScript + LESS)
+├── hmtl/                   # Core library
+│   ├── common/             # Utility functions
+│   ├── dataset_readers/    # AllenNLP dataset readers (OntoNotes, ACE)
+│   ├── models/             # Model definitions (layer combinations)
+│   ├── modules/            # Custom modules (encoders, embedders)
+│   ├── tasks/              # Task definitions
+│   └── training/           # Multi-task trainer and metrics
+├── scripts/                # Setup scripts
+│   ├── machine_setup.sh    # Environment and dependency setup
+│   └── data_setup.sh       # Download pre-trained embeddings (ELMo, GloVe)
+├── SentEval/               # SentEval submodule for embedding evaluation
+├── train.py                # Train a model from a config file
+├── fine_tune.py            # Fine-tune a pre-trained model on new data
+├── evaluate.py             # Evaluate a trained model and report metrics
+├── hmtl_senteval.py        # Evaluate embeddings with SentEval
+├── requirements.txt        # Python dependencies (pinned versions)
+└── LICENSE                 # MIT License
 ```
 
-Once the training has started, you can simply follow the training in the terminal or open a [Tensorboard](https://www.tensorflow.org/guide/summaries_and_tensorboard) (please make sure you have installed Tensorboard and its Tensorflow dependecy before):
+## Dependencies and Installation
+
+### Requirements
+
+- **Python 3.6**
+- [PyTorch](https://pytorch.org/) 0.4.1
+- [AllenNLP](https://github.com/allenai/allennlp) 0.7.0
+- [SentEval](https://github.com/facebookresearch/SentEval) (only for evaluating embeddings)
+
+### Quick Setup
+
+The fastest way to get a working environment is to run the provided setup script:
 
 ```bash
-tensorboard --logdir my_first_training/log
+./scripts/machine_setup.sh
 ```
 
-## Evaluating the embeddings with SentEval
+This script will:
 
-We used [SentEval](https://github.com/facebookresearch/SentEval) to assess the linguistic properties learned by the model. `hmtl_senteval.py` gives an example of how we can create an interface between SentEval and HMTL. It evaluates the linguistic properties learned by every layer of the hiearchy (shared based word embeddings and encoders).
+1. Install [git-lfs](https://git-lfs.github.com/) (needed for downloading pre-trained model weights)
+2. Install Python 3.6
+3. Create a virtual environment (`.env`)
+4. Install all dependencies from `requirements.txt`
+5. Initialize the SentEval submodule and download its evaluation data
 
-## Data
+### Manual Setup
 
-To download the pre-trained embeddings we used in HMTL, you can simply launch the script `./script/data_setup.sh`.
+If you prefer to set up manually:
 
-We did not attach the datasets used to train HMTL for licensing reasons, but we invite you to collect them by yourself: [OntoNotes 5.0](https://catalog.ldc.upenn.edu/LDC2013T19), [CoNLL2003](https://www.clips.uantwerpen.be/conll2003/ner/), and [ACE2005](https://catalog.ldc.upenn.edu/LDC2006T06). The configuration files expect the datasets to be placed in the `data/` folder.
+```bash
+# Create and activate a virtual environment
+virtualenv -p python3.6 .env
+source .env/bin/activate
+
+# Install dependencies
+pip install -r requirements.txt
+
+# Initialize the SentEval submodule (optional, for embedding evaluation)
+git submodule init
+git submodule update
+```
+
+### Pre-trained Models
+
+To download the pre-trained model weights, install [git-lfs](https://git-lfs.github.com/) and run:
+
+```bash
+git lfs pull
+```
+
+The weights will be saved in the `demo/model_dumps/` folder. Three pre-trained models are available:
+
+| Model Name | NER (F1) | EMD (F1) | RE (F1) | CR (F1) | Description |
+| --- | --- | --- | --- | --- | --- |
+| `conll_small_elmo` | 85.73 | 83.51 | 58.40 | 62.85 | Small ELMo embeddings |
+| `conll_medium_elmo` | 86.41 | 84.02 | 58.78 | 61.62 | Medium ELMo embeddings |
+| `conll_full_elmo` *(default)* | 86.40 | 85.59 | 61.37 | 62.26 | Original (full) ELMo embeddings |
+
+## Usage
+
+HMTL is built on the [AllenNLP](https://github.com/allenai/allennlp) library. If you are new to AllenNLP, check out the [official tutorials](https://allennlp.org/tutorials).
+
+Each experiment is defined by a JSON configuration file (see `configs/` for examples). The configuration describes the datasets to load, the model architecture, and all hyperparameters.
+
+### Training
+
+Train a model from scratch using a configuration file:
+
+```bash
+python train.py --config_file_path configs/hmtl_coref_conll.json \
+                --serialization_dir my_training
+```
+
+**Arguments:**
+
+| Flag | Description |
+| --- | --- |
+| `-c`, `--config_file_path` | Path to the JSON configuration file |
+| `-s`, `--serialization_dir` | Directory to save model checkpoints and logs |
+| `-r`, `--recover` | Resume training from a previous checkpoint in `serialization_dir` |
+
+Monitor training progress with [TensorBoard](https://www.tensorflow.org/guide/summaries_and_tensorboard):
+
+```bash
+tensorboard --logdir my_training/log
+```
+
+### Fine-Tuning
+
+Fine-tune an existing pre-trained model on a different dataset:
+
+```bash
+python fine_tune.py --config_file_path configs/hmtl_coref_conll.json \
+                    --serialization_dir my_fine_tuning \
+                    --pretrained_dir my_training \
+                    --pretrained_model_name best.th
+```
+
+**Arguments:**
+
+| Flag | Description |
+| --- | --- |
+| `-c`, `--config_file_path` | Path to the new JSON configuration file |
+| `-s`, `--serialization_dir` | Directory to save the fine-tuned model and logs |
+| `-p`, `--pretrained_dir` | Directory containing the pre-trained model |
+| `-m`, `--pretrained_model_name` | Filename of the pre-trained weight file |
+
+### Evaluation
+
+Evaluate a trained model and report metrics:
+
+```bash
+python evaluate.py --serialization_dir my_training
+```
+
+**Arguments:**
+
+| Flag | Description |
+| --- | --- |
+| `-s`, `--serialization_dir` | Directory where the trained model is saved |
+| `-g`, `--gold_mentions` | Use gold mentions for coreference evaluation |
+
+## Evaluating Embeddings with SentEval
+
+[SentEval](https://github.com/facebookresearch/SentEval) is used to assess the linguistic properties captured by each layer of the HMTL hierarchy (shared word embeddings and encoders).
+
+The script `hmtl_senteval.py` provides the interface between SentEval and HMTL. Before running, make sure the SentEval submodule is initialized and the evaluation data is downloaded:
+
+```bash
+git submodule init
+git submodule update
+cd SentEval/data/downstream/
+./get_transfer_data.bash
+```
+
+## Data Setup
+
+### Pre-trained Embeddings
+
+Download the pre-trained ELMo and GloVe embeddings used by HMTL:
+
+```bash
+./scripts/data_setup.sh
+```
+
+This downloads three sizes of ELMo embeddings (small, medium, original) and GloVe embeddings into the `data/` directory.
+
+### Training Datasets
+
+The datasets used to train HMTL are not included in this repository due to licensing restrictions. You will need to obtain them separately:
+
+- [OntoNotes 5.0](https://catalog.ldc.upenn.edu/LDC2013T19)
+- [CoNLL 2003](https://www.clips.uantwerpen.be/conll2003/ner/)
+- [ACE 2005](https://catalog.ldc.upenn.edu/LDC2006T06)
+
+Place the datasets in the `data/` directory. The configuration files expect them to be located there.
+
+## Demo
+
+An online web demo and pre-trained weights are available. The demo lets you interactively test HMTL on all four tasks. The code for the web interface is in the `demo/` folder.
+
+HMTL can also be used as a REST API. See [`demo/server.py`](demo/server.py) for an example server:
+
+```bash
+# Launch with the default (full) model
+gunicorn -b:8000 'server:build_app()'
+
+# Launch with a specific model
+gunicorn -b:8000 'server:build_app(model_name="conll_small_elmo")'
+```
+
+Query the API:
+
+```bash
+curl "http://localhost:8000/jmd/?text=Barack%20Obama%20is%20the%20former%20president."
+```
+
+For more details, see the [demo README](demo/README.md).
 
 ## References
 
-Please consider citing the following paper if you find this repository useful.
-```
+If you use this repository in your research, please cite the following paper:
+
+```bibtex
 @article{sanh2018hmtl,
   title={A Hierarchical Multi-task Approach for Learning Embeddings from Semantic Tasks},
   author={Sanh, Victor and Wolf, Thomas and Ruder, Sebastian},
@@ -71,3 +253,7 @@ Please consider citing the following paper if you find this repository useful.
   year={2018}
 }
 ```
+
+## License
+
+This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
